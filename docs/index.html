@@ -19,6 +19,8 @@ a{overflow-wrap:anywhere}
 <div id="langs"></div>
 <div id="joke" aria-live="polite">טוען…</div>
 <button id="next">עוד בדיחה</button>
+<button id="speak" hidden>🔊 הקראה</button>
+<p id="voice-note" role="status"></p>
 <p><a id="link" dir="ltr" href="v1/index.json">v1/index.json</a></p>
 <h2>שימוש בקוד</h2>
 <pre id="code"></pre>
@@ -37,7 +39,51 @@ const get = async path => {
   if (!r.ok) throw new Error(r.status);
   return r.json();
 };
+// Read the joke aloud with the browser's own voices.
+const synth = window.speechSynthesis;
+const locales = { he: 'he-IL', en: 'en-US', ru: 'ru-RU' };
+let speech = 0; // identifies the current reading, so events from a cancelled one are ignored
+function stopSpeaking() {
+  speech++;
+  synth?.cancel();
+  $('speak').textContent = '🔊 הקראה';
+  $('voice-note').textContent = '';
+}
+function speak() {
+  const code = $('joke').lang;
+  const voices = synth.getVoices();
+  // Some Android versions still report Hebrew as "iw".
+  const voice = voices.find(v => v.lang.toLowerCase().replace(/^iw/, 'he').startsWith(code));
+  if (voices.length && !voice) {
+    $('voice-note').textContent = `אין במכשיר הזה קול להקראה בשפה ${languages[code].name}. אפשר להוסיף קול בהגדרות המכשיר.`;
+    return;
+  }
+  const current = ++speech;
+  $('speak').textContent = '⏹ עצירה';
+  $('voice-note').textContent = '';
+  // One utterance per line: gives dialogue a pause, and Chrome can cut off long utterances.
+  const lines = $('joke').textContent.split('\n').filter(line => /[\p{L}\p{N}]/u.test(line));
+  lines.forEach((line, i) => {
+    const u = new SpeechSynthesisUtterance(line);
+    u.lang = locales[code];
+    if (voice) u.voice = voice;
+    if (i === lines.length - 1) u.onend = () => current === speech && stopSpeaking();
+    u.onerror = () => {
+      if (current !== speech) return;
+      stopSpeaking();
+      $('voice-note').textContent = 'ההקראה נכשלה במכשיר הזה.';
+    };
+    synth.speak(u);
+  });
+}
+if (synth) {
+  synth.getVoices(); // starts loading the voice list in browsers that load it lazily
+  $('speak').onclick = () => $('speak').textContent.includes('עצירה') ? stopSpeaking() : speak();
+  addEventListener('pagehide', stopSpeaking);
+}
+
 async function show() {
+  stopSpeaking();
   const wanted = lang;
   const path = `${lang}/${1 + Math.floor(Math.random() * languages[lang].count)}.json`;
   try {
@@ -45,7 +91,9 @@ async function show() {
     if (wanted !== lang) return;
     $('joke').lang = lang;
     $('joke').dir = languages[lang].dir;
+    stopSpeaking();
     $('joke').textContent = joke.text;
+    $('speak').hidden = !synth;
     $('link').href = new URL(path, base);
     $('link').textContent = 'v1/' + path;
   } catch { $('joke').textContent = 'הטעינה נכשלה, נסו שוב.'; }
