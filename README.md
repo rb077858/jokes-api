@@ -3,7 +3,7 @@
 API חינמי ופתוח של בדיחות בעברית, באנגלית וברוסית. בלי הרשמה ובלי מפתח.
 A free, static jokes API in Hebrew, English and Russian. No key, no sign-up.
 
-**Base URL:** `https://rb077858.github.io/jokes-api/v1/` · **Demo:** https://rb077858.github.io/jokes-api/
+**Base URL:** `https://reembir.com/jokes-api/v1/` · **Demo:** https://reembir.com/jokes-api/
 
 | Path | Returns |
 | --- | --- |
@@ -25,7 +25,7 @@ Hebrew jokes also carry `category` and `source`. Line breaks in `text` are `\n`.
 The API is made of static files, so the client picks the random number:
 
 ```js
-const base = 'https://rb077858.github.io/jokes-api/v1/';
+const base = 'https://reembir.com/jokes-api/v1/';
 const { languages } = await (await fetch(base + 'index.json')).json();
 const id = 1 + Math.floor(Math.random() * languages.he.count);
 const joke = await (await fetch(`${base}he/${id}.json`)).json();
