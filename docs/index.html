@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jokes API</title>
+<style>
+:root{color-scheme:light dark}
+body{font:18px/1.6 system-ui,sans-serif;max-width:40rem;margin:0 auto;padding:2rem 1rem}
+#joke{white-space:pre-line;min-height:9rem;padding:1.25rem;margin:1rem 0;border:1px solid #8886;border-radius:12px;font-size:1.2rem}
+button{font:inherit;padding:.5rem 1rem;border:1px solid #8886;border-radius:8px;cursor:pointer}
+button[aria-pressed=true]{background:#1a5fb4;color:#fff}
+pre{direction:ltr;text-align:left;overflow:auto;padding:1rem;border:1px solid #8886;border-radius:12px;font-size:.85rem}
+a{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<h1>Jokes API</h1>
+<div id="langs"></div>
+<div id="joke" aria-live="polite">טוען…</div>
+<button id="next">עוד בדיחה</button>
+<p><a id="link" dir="ltr" href="v1/index.json">v1/index.json</a></p>
+<h2>שימוש בקוד</h2>
+<pre id="code"></pre>
+<p><a href="https://github.com/rb077858/jokes-api">תיעוד, מקורות ורישיונות ב-GitHub</a></p>
+<script>
+const base = new URL('v1/', location.href);
+const $ = id => document.getElementById(id);
+let languages, lang = 'he';
+$('code').textContent = `const base = '${base}';
+const { languages } = await (await fetch(base + 'index.json')).json();
+const id = 1 + Math.floor(Math.random() * languages.he.count);
+const joke = await (await fetch(base + 'he/' + id + '.json')).json();
+console.log(joke.text);`;
+const get = async path => {
+  const r = await fetch(new URL(path, base));
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+};
+async function show() {
+  const wanted = lang;
+  const path = `${lang}/${1 + Math.floor(Math.random() * languages[lang].count)}.json`;
+  try {
+    const joke = await get(path);
+    if (wanted !== lang) return;
+    $('joke').lang = lang;
+    $('joke').dir = languages[lang].dir;
+    $('joke').textContent = joke.text;
+    $('link').href = new URL(path, base);
+    $('link').textContent = 'v1/' + path;
+  } catch { $('joke').textContent = 'הטעינה נכשלה, נסו שוב.'; }
+}
+$('next').onclick = show;
+get('index.json').then(index => {
+  languages = index.languages;
+  for (const [code, info] of Object.entries(languages)) {
+    const b = document.createElement('button');
+    b.textContent = `${info.name} (${info.count})`;
+    b.setAttribute('aria-pressed', code === lang);
+    b.onclick = () => {
+      lang = code;
+      for (const other of $('langs').children) other.setAttribute('aria-pressed', other === b);
+      show();
+    };
+    $('langs').append(b, ' ');
+  }
+  show();
+}).catch(() => { $('joke').textContent = 'הטעינה נכשלה, רעננו את הדף.'; });
+</script>
+</body>
+</html>
